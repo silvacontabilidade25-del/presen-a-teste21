@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>II Semana Acadêmica de Ciências Contábeis - Registro de Presença</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #ffe6f0;
+        color: #b8860b;
+        padding: 20px;
+        text-align: center;
+    }
+    h1 {
+        margin-bottom: 20px;
+    }
+    form {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        max-width: 400px;
+        margin: auto;
+        box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    input, select, button {
+        width: 100%;
+        padding: 10px;
+        margin: 10px 0;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        font-size: 1em;
+    }
+    button {
+        background-color: #b8860b;
+        color: white;
+        border: none;
+        cursor: pointer;
+    }
+    button:hover {
+        background-color: #daa520;
+    }
+    .hidden {
+        display: none;
+    }
+    .mensagem {
+        margin-top: 10px;
+        font-weight: bold;
+    }
+</style>
+</head>
+<body>
+<h1>II Semana Acadêmica de Ciências Contábeis - Registro de Presença</h1>
+<form id="presencaForm">
+    <input type="text" id="nome" name="nome" placeholder="Nome" required>
+    <input type="email" id="email" name="email" placeholder="E-mail" required>
+    <select id="tipo" name="tipo" required>
+        <option value="">Selecione o tipo</option>
+        <option value="Aluno">Aluno</option>
+        <option value="Professor">Professor</option>
+        <option value="Comunidade Externa">Comunidade Externa</option>
+    </select>
+    <div id="camposAluno" class="hidden">
+        <input type="text" id="matricula" name="matricula" placeholder="Matrícula">
+        <input type="text" id="periodo" name="periodo" placeholder="Período">
+    </div>
+    <button type="submit">Registrar Presença</button>
+    <div id="mensagem" class="mensagem"></div>
+</form>
+<script>
+const form = document.getElementById('presencaForm');
+const tipoSelect = document.getElementById('tipo');
+const camposAluno = document.getElementById('camposAluno');
+const mensagem = document.getElementById('mensagem');
+const scriptURL = "https://script.google.com/macros/s/AKfycbztQ9SvqJRwqTM2Rl7ZcfCbqewvUqZlVXVFTKQWqxqoJ3dPT1xpedPEfYP7HItqJE_p/exec";
+
+const latitudeEvento = -9.956602;
+const longitudeEvento = -67.867103;
+const raioMaximo = 500; // metros
+
+tipoSelect.addEventListener('change', () => {
+    camposAluno.classList.toggle('hidden', tipoSelect.value !== 'Aluno');
+});
+
+function calcularDistancia(lat1, lon1, lat2, lon2) {
+    const R = 6371e3;
+    const φ1 = lat1 * Math.PI/180;
+    const φ2 = lat2 * Math.PI/180;
+    const Δφ = (lat2-lat1) * Math.PI/180;
+    const Δλ = (lon2-lon1) * Math.PI/180;
+    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ/2) * Math.sin(Δλ/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+}
+
+form.addEventListener('submit', e => {
+    e.preventDefault();
+    if (!navigator.geolocation) {
+        mensagem.textContent = "Geolocalização não suportada pelo seu navegador.";
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(pos => {
+        const distancia = calcularDistancia(latitudeEvento, longitudeEvento, pos.coords.latitude, pos.coords.longitude);
+        if (distancia > raioMaximo) {
+            mensagem.textContent = "Você está fora do raio permitido para registrar presença.";
+            return;
+        }
+        const agora = new Date();
+        const hora = agora.getHours();
+        const minutos = agora.getMinutes();
+        if (hora < 18 || (hora === 23 && minutos > 59)) {
+            mensagem.textContent = "O registro de presença só é permitido entre 18h00 e 23h59.";
+            return;
+        }
+        const dados = new FormData(form);
+        fetch(scriptURL, { method: 'POST', body: dados })
+            .then(r => r.text())
+            .then(res => { mensagem.textContent = res; })
+            .catch(err => { mensagem.textContent = "Erro ao enviar. Tente novamente."; });
+    }, () => {
+        mensagem.textContent = "Não foi possível obter sua localização.";
+    });
+});
+</script>
+</body>
+</html>
